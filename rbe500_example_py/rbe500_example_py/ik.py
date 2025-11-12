@@ -4,7 +4,11 @@ from rclpy.node import Node
 from std_msgs.msg import Float64MultiArray
 from geometry_msgs.msg import Pose
 
-from math import cos, sin, sqrt, atan2, atan
+# from open_manipulator_msgs.srv import SetJointPosition
+
+from math import cos, sin, sqrt, atan2, atan, radians, degrees
+
+
 
 
 class IKNode(Node):
@@ -18,12 +22,10 @@ class IKNode(Node):
             Pose,
             '/ee_pose',
             self.inv_kinematics_callback,
-            10,
+            1,
         )
-
-
-
-        self.get_logger().info(f'IK node started. Subscribing: {'/ee_pose}'}')
+        
+        self.get_logger().info(f'IK node started. Subscribing: {"/ee_pose"}')
 
     def inv_kinematics_callback(self, msg: Pose):
         self.get_logger().info(f'Received ee pose: {msg}')
@@ -52,15 +54,15 @@ class IKNode(Node):
         cos_beta = (L2**2 + d**2 - L3**2) / (2 * L2 * d)
         beta = atan2(sqrt(1 - cos_beta**2), cos_beta)
 
-        q2 = 90 - theta1 - beta - phi
+        q2 = radians(90) - theta1 - beta - phi
 
         cos_theta3 = (L2**2 + L3**2 - d**2) / (2 * L2 * L3  )
 
         theta3 = atan2(sqrt(1 - cos_theta3**2), cos_theta3)
 
-        q3 = 90 - theta3
+        q3 = radians(90) - theta3
 
-        q4 = alpha - phi - (180 - beta - theta3)
+        q4 = alpha - phi - (radians(180) - beta - theta3)
 
         self.get_logger().info(f'Calculated joint angles: q1={q1}, q2={q2}, q3={q3}, q4={q4}')
 
@@ -73,11 +75,14 @@ class IKNode(Node):
 def main(args=None):
     rclpy.init(args=args)
     node = IKNode()
+
+
+
     try:
         rclpy.spin(node)
     except KeyboardInterrupt:
         pass
-    finally:
+    
         node.destroy_node()
         rclpy.shutdown()
 
