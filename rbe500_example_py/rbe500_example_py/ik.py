@@ -55,7 +55,7 @@ class IKNode(Node):
         x, y, z = msg.position.x, msg.position.y, msg.position.z
         q = (msg.orientation.x, msg.orientation.y, msg.orientation.z, msg.orientation.w)
         roll, pitch, yaw = self.quaternion_to_euler(q)
-        alpha = pitch
+        alpha = roll  # End-effector angle is rotation around X-axis (roll)
 
         L1 = 96.326
         L2 = sqrt(24**2 + 128**2)
