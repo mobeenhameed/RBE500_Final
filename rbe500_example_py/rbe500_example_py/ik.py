@@ -27,10 +27,35 @@ class IKNode(Node):
         
         self.get_logger().info(f'IK node started. Subscribing: {"/ee_pose"}')
 
+    def quaternion_to_euler(self, q):
+        """Convert quaternion (x, y, z, w) to Euler angles (roll, pitch, yaw) in radians."""
+        x, y, z, w = q
+        
+        # Roll (rotation around X-axis)
+        sinr_cosp = 2 * (w * x + y * z)
+        cosr_cosp = 1 - 2 * (x * x + y * y)
+        roll = atan2(sinr_cosp, cosr_cosp)
+        
+        # Pitch (rotation around Y-axis)
+        sinp = 2 * (w * y - z * x)
+        if abs(sinp) >= 1:
+            pitch = (3.14159265359 / 2) if sinp >= 0 else -(3.14159265359 / 2)
+        else:
+            pitch = atan2(sinp, sqrt(1 - sinp * sinp))
+        
+        # Yaw (rotation around Z-axis)
+        siny_cosp = 2 * (w * z + x * y)
+        cosy_cosp = 1 - 2 * (y * y + z * z)
+        yaw = atan2(siny_cosp, cosy_cosp)
+        
+        return roll, pitch, yaw
+
     def inv_kinematics_callback(self, msg: Pose):
         self.get_logger().info(f'Received ee pose: {msg}')
         x, y, z = msg.position.x, msg.position.y, msg.position.z
-        alpha = msg.orientation.x
+        q = (msg.orientation.x, msg.orientation.y, msg.orientation.z, msg.orientation.w)
+        roll, pitch, yaw = self.quaternion_to_euler(q)
+        alpha = pitch
 
         L1 = 96.326
         L2 = sqrt(24**2 + 128**2)
@@ -56,13 +81,16 @@ class IKNode(Node):
 
         q2 = radians(90) - theta1 - beta - phi
 
-        cos_theta3 = (L2**2 + L3**2 - d**2) / (2 * L2 * L3  )
+        cos_theta3 = (L2**2 + L3**2 - d**2) / (2 * L2 * L3)
 
         theta3 = atan2(sqrt(1 - cos_theta3**2), cos_theta3)
 
-        q3 = radians(90) - theta3
+        # q3 is zero when link 3 is horizontal
+        # (offset is handled by FK's DH table: theta_3 = q3 + theta1)
+        q3 = phi + beta - radians(90) + theta1
 
-        q4 = alpha - phi - (radians(180) - beta - theta3)
+        # q4 is the end effector angle (zero when horizontal)
+        q4 = alpha
 
         self.get_logger().info(f'Calculated joint angles: q1={q1}, q2={q2}, q3={q3}, q4={q4}')
 
