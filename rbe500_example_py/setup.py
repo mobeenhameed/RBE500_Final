@@ -21,7 +21,8 @@ setup(
     entry_points={
         'console_scripts': [
             'basic_robot_control = rbe500_example_py.basic_robot_control:main',
-            'ik_node = rbe500_example_py.ik:main'
+            'ik_node = rbe500_example_py.ik:main',
+            'fk_node = rbe500_example_py.fk:main'
         ],
     },
 )
