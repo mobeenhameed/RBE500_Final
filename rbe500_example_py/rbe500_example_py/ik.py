@@ -85,12 +85,9 @@ class IKNode(Node):
 
         theta3 = atan2(sqrt(1 - cos_theta3**2), cos_theta3)
 
-        # q3 is zero when link 3 is horizontal
-        # (offset is handled by FK's DH table: theta_3 = q3 + theta1)
         q3 = phi + beta - radians(90) + theta1
 
-        # q4 is the end effector angle (zero when horizontal)
-        q4 = alpha
+        q4 = alpha - (phi - (radians(180) - beta - theta3))
 
         self.get_logger().info(f'Calculated joint angles: q1={q1}, q2={q2}, q3={q3}, q4={q4}')
 
