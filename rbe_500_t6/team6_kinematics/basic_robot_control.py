@@ -97,10 +97,10 @@ def main(args=None):
     basic_robot_control = BasicRobotControl()
     
     # Example one-time target pose (x, y, z). Adjust as needed or get from arguments.
-    target_pose = [250.4, 0.0, 200.0]
+    # target_pose = [250.4, 0.0, 200.0]
 
     # Publish an intermediate pose directly above the target, then the target pose.
-    basic_robot_control.publish_ee_sequence(target_pose, above_offset=0.1, publish_above_first=True, delay_s=1.0)
+    # basic_robot_control.publish_ee_sequence(target_pose, above_offset=0.1, publish_above_first=True, delay_s=1.0)
 
     # Keep spinning to process joint angle callbacks and command the robot
     while rclpy.ok():
