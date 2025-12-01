@@ -1,0 +1,6 @@
+geometry_msgs/Twist twist
+---
+float64 q1_dot
+float64 q2_dot
+float64 q3_dot
+float64 q4_dot
