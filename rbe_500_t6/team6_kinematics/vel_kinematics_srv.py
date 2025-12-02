@@ -1,13 +1,13 @@
 import rclpy
 from rclpy.node import Node
 
-from std_msgs.msg import Float64MultiArray
+from sensor_msgs.msg import JointState
 from velocity_kinematics_interfaces.srv import JointVelocities, EndEffectorVelocity
 
 import sys
 import numpy as np
 
-from math import cos, sin, sqrt, atan2, atan, radians, degrees
+from math import cos, sin, radians
 
 
 class VelKinematicsSrv(Node):
@@ -27,8 +27,8 @@ class VelKinematicsSrv(Node):
 
         # subscriber to record joint angles
         self.joint_angles_sub = self.create_subscription(
-            Float64MultiArray,
-            '/joint_angles',
+            JointState,
+            '/joint_states',
             self.joint_angles_callback,
             1,
         )
@@ -110,8 +110,8 @@ class VelKinematicsSrv(Node):
 
         return response
 
-    def joint_angles_callback(self, msg: Float64MultiArray):
-        q1, q2, q3, q4 = msg.data[0], msg.data[1], msg.data[2], msg.data[3]
+    def joint_angles_callback(self, msg: JointState):
+        q1, q2, q3, q4 = msg.position[0], msg.position[1], msg.position[2], msg.position[3]
 
         self.q1 = q1
         self.q2 = q2
@@ -177,3 +177,19 @@ class VelKinematicsSrv(Node):
         
         J = np.vstack([jLinear,jAngular])
         return J
+    
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = VelKinematicsSrv()
+
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    
+    node.destroy_node()
+    rclpy.shutdown()
+
+if __name__ == '__main__':
+    main()

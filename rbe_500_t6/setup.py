@@ -24,6 +24,7 @@ setup(
             'ik_node = rbe500_example_py.ik:main',
             'fk_node = rbe500_example_py.fk:main',
             'goal_calc_node = rbe500_example_py.goal_calc:main',
+            'vel_kinematics_srv = rbe500_example_py.vel_kinematics_srv:main',
         ],
     },
 )
