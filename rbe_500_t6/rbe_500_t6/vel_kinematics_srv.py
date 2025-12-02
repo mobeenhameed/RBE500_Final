@@ -60,23 +60,22 @@ class VelKinematicsSrv(Node):
         
         # use jacobian to get twist from joint velocities 
         # 6x1 = 6x4 @ 4x1
-        twist = J@q_dot
+        twist = (J@q_dot).flatten()
 
-        response.twist.linear.x = twist[0]
-        response.twist.linear.y = twist[1]
-        response.twist.linear.z = twist[2]
-        response.twist.angular.x = twist[3]
-        response.twist.angular.y = twist[4]
-        response.twist.angular.z = twist[5]
-
+        response.twist.linear.x = float(twist[0])
+        response.twist.linear.y = float(twist[1])
+        response.twist.linear.z = float(twist[2])
+        response.twist.angular.x = float(twist[3])
+        response.twist.angular.y = float(twist[4])
+        response.twist.angular.z = float(twist[5])
         self.get_logger().info('Joint velocities \n %s \n correspond to end effector twist \n %s' %(np.array2string(q_dot), np.array2string(twist)))
 
         return response
     
     def end_effector_vel_callback(self, request, response):
        # read in linear and angular components of end effector twist
-        v1, v2, v3 = request.linear.x, request.linear.y, request.linear.z 
-        w1, w2, w3 = request.angular.x, request.angular.y, request.angular.z
+        v1, v2, v3 = request.twist.linear.x, request.twist.linear.y, request.twist.linear.z 
+        w1, w2, w3 = request.twist.angular.x, request.twist.angular.y, request.twist.angular.z
         
         # 6x1 twist vector
         twist = np.array([[v1],
@@ -99,12 +98,12 @@ class VelKinematicsSrv(Node):
         # use a pseudo-inverse of jacobian to get joint velocities from twist
         # pinv is necessary because the jacobian is not square
         # 4x1 = 4x6 @ 6x1
-        q_dot = np.linalg.pinv(J)@twist
+        q_dot = (np.linalg.pinv(J)@twist).flatten()
 
-        response.q1_dot = q_dot[0]
-        response.q2_dot = q_dot[1]
-        response.q3_dot = q_dot[2]
-        response.q4_dot = q_dot[3]
+        response.q1_dot = float(q_dot[0])
+        response.q2_dot = float(q_dot[1])
+        response.q3_dot = float(q_dot[2])
+        response.q4_dot = float(q_dot[3])
 
         self.get_logger().info('End effector twist \n %s \n corresponds to joint velocities\n %s' %(np.array2string(twist), np.array2string(q_dot)))
 
