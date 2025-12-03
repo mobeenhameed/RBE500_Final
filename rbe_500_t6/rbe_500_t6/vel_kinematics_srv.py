@@ -16,13 +16,15 @@ class VelKinematicsSrv(Node):
     assumes to be run in parallel with a joint state publisher node
 
     /joint_velocity_service:
-        Input: JointVelocities.srv (q1_dot, q2_dot, q3_dot, q4_dot)
-        Output: EndEffectorVelocity.srv (twist)
-        Description: Given joint velocities, compute end effector twist
-    /end_effector_velocity_service:
         Input: EndEffectorVelocity.srv (twist)
         Output: JointVelocities.srv (q1_dot, q2_dot, q3_dot, q4_dot)
         Description: Given end effector twist, compute joint velocities
+        
+    /end_effector_velocity_service:
+        Input: JointVelocities.srv (q1_dot, q2_dot, q3_dot, q4_dot)
+        Output: EndEffectorVelocity.srv (twist)
+        Description: Given joint velocities, compute end effector twist
+        
 
     subscribes to /joint_states (sensor_msgs/JointState) to get current joint angles
     """
@@ -53,11 +55,11 @@ class VelKinematicsSrv(Node):
 
 
 
-    def joint_vel_callback(self, request, response):
+    def end_effector_vel_callback(self, request, response):
         """
-        Callback function for joint velocity service
-        Computes end effector twist from joint velocities using Jacobian
-        
+        Callback function for end effector velocity service
+        Computes end effector twist from joint velocities 
+
         :param self: 
         :param request: joint velocities
         :param response: end effector twist
@@ -98,10 +100,10 @@ class VelKinematicsSrv(Node):
 
         return response
     
-    def end_effector_vel_callback(self, request, response):
+    def joint_vel_callback(self, request, response):
         """
-        Callback function for end effector velocity service
-        Computes joint velocities from end effector twist using pseudo-inverse of Jacobian
+        Callback function for joint velocity service
+        Computes joint velocities from end effector twist 
         
         :param self: 
         :param request: end effector twist
