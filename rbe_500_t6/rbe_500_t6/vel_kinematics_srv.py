@@ -4,22 +4,40 @@ from rclpy.node import Node
 from sensor_msgs.msg import JointState
 from velocity_kinematics_interfaces.srv import JointVelocities, EndEffectorVelocity
 
-import sys
 import numpy as np
 
 from math import cos, sin, radians
 
 
 class VelKinematicsSrv(Node):
+    """
+    Node with services to compute forward and inverse velocity kinematics
+
+    assumes to be run in parallel with a joint state publisher node
+
+    /joint_velocity_service:
+        Input: JointVelocities.srv (q1_dot, q2_dot, q3_dot, q4_dot)
+        Output: EndEffectorVelocity.srv (twist)
+        Description: Given joint velocities, compute end effector twist
+    /end_effector_velocity_service:
+        Input: EndEffectorVelocity.srv (twist)
+        Output: JointVelocities.srv (q1_dot, q2_dot, q3_dot, q4_dot)
+        Description: Given end effector twist, compute joint velocities
+
+    subscribes to /joint_states (sensor_msgs/JointState) to get current joint angles
+    """
+
     def __init__(self):
         super().__init__('vel_kinematics_srv')
         self.joint_angles_received = False
 
+        # service to compute end effector twist from joint velocities
         self.joint_vel_service = self.create_service(
             JointVelocities, 
             "joint_velocity_service", 
             self.joint_vel_callback)
         
+        # service to compute joint velocities from end effector twist
         self.end_effector_vel_service = self.create_service(
             EndEffectorVelocity, 
             "end_effector_velocity_service", 
@@ -36,6 +54,14 @@ class VelKinematicsSrv(Node):
 
 
     def joint_vel_callback(self, request, response):
+        """
+        Callback function for joint velocity service
+        Computes end effector twist from joint velocities using Jacobian
+        
+        :param self: 
+        :param request: joint velocities
+        :param response: end effector twist
+        """
 
         # read in joint velocities 
         q1_dot = request.q1_dot
@@ -60,23 +86,30 @@ class VelKinematicsSrv(Node):
         
         # use jacobian to get twist from joint velocities 
         # 6x1 = 6x4 @ 4x1
-        twist = J@q_dot
+        twist = (J@q_dot).flatten()
 
-        response.twist.linear.x = twist[0]
-        response.twist.linear.y = twist[1]
-        response.twist.linear.z = twist[2]
-        response.twist.angular.x = twist[3]
-        response.twist.angular.y = twist[4]
-        response.twist.angular.z = twist[5]
-
+        response.twist.linear.x = float(twist[0])
+        response.twist.linear.y = float(twist[1])
+        response.twist.linear.z = float(twist[2])
+        response.twist.angular.x = float(twist[3])
+        response.twist.angular.y = float(twist[4])
+        response.twist.angular.z = float(twist[5])
         self.get_logger().info('Joint velocities \n %s \n correspond to end effector twist \n %s' %(np.array2string(q_dot), np.array2string(twist)))
 
         return response
     
     def end_effector_vel_callback(self, request, response):
-       # read in linear and angular components of end effector twist
-        v1, v2, v3 = request.linear.x, request.linear.y, request.linear.z 
-        w1, w2, w3 = request.angular.x, request.angular.y, request.angular.z
+        """
+        Callback function for end effector velocity service
+        Computes joint velocities from end effector twist using pseudo-inverse of Jacobian
+        
+        :param self: 
+        :param request: end effector twist
+        :param response: joint velocities
+        """
+       # read in linear and angular components of end effector twist from request
+        v1, v2, v3 = request.twist.linear.x, request.twist.linear.y, request.twist.linear.z 
+        w1, w2, w3 = request.twist.angular.x, request.twist.angular.y, request.twist.angular.z
         
         # 6x1 twist vector
         twist = np.array([[v1],
@@ -99,18 +132,27 @@ class VelKinematicsSrv(Node):
         # use a pseudo-inverse of jacobian to get joint velocities from twist
         # pinv is necessary because the jacobian is not square
         # 4x1 = 4x6 @ 6x1
-        q_dot = np.linalg.pinv(J)@twist
+        q_dot = (np.linalg.pinv(J)@twist).flatten()
 
-        response.q1_dot = q_dot[0]
-        response.q2_dot = q_dot[1]
-        response.q3_dot = q_dot[2]
-        response.q4_dot = q_dot[3]
+        response.q1_dot = float(q_dot[0])
+        response.q2_dot = float(q_dot[1])
+        response.q3_dot = float(q_dot[2])
+        response.q4_dot = float(q_dot[3])
 
         self.get_logger().info('End effector twist \n %s \n corresponds to joint velocities\n %s' %(np.array2string(twist), np.array2string(q_dot)))
 
         return response
 
     def joint_angles_callback(self, msg: JointState):
+        """
+        callback function for joint angles subscriber
+        records current joint angles from JointState message
+        
+        :param self: 
+        :param msg: JointState message containing current joint angles
+        """
+
+        # read in joint angles from message
         q1, q2, q3, q4 = msg.position[0], msg.position[1], msg.position[2], msg.position[3]
 
         self.q1 = q1
@@ -118,11 +160,22 @@ class VelKinematicsSrv(Node):
         self.q3 = q3
         self.q4 = q4
 
+        # set flag to indicate joint angles have been received
         self.joint_angles_received = True
     
     # Create transformation matrix using DH parameters
     def dh_transform(self,theta, d, a, alpha):
-        """Create DH transformation matrix"""
+        """
+        Create DH transformation matrix
+
+        :param self:
+        :param theta: joint angle
+        :param d: link offset
+        :param a: link length
+        :param alpha: link twist
+        :return: 4x4 numpy array representing transformation matrix
+        """
+
         return np.array([
             [cos(theta), -sin(theta)*cos(alpha),  sin(theta)*sin(alpha), a*cos(theta)],
             [sin(theta),  cos(theta)*cos(alpha), -cos(theta)*sin(alpha), a*sin(theta)],
@@ -131,13 +184,19 @@ class VelKinematicsSrv(Node):
         ])
     
     def makeJacobian(self):
+        """
+        Compute the manipulator Jacobian matrix based on current joint angles
         
-         # DH parameters: [theta, d, a, alpha]
+        :param self:
+        :return: 6x4 numpy array representing the manipulator Jacobian
+        """
+        
+        # DH parameters: [theta, d, a, alpha]
         dh_params = [
-            [self.q1, 96.326, 0, radians(-90)],      # F1-2
-            [self.q2, 0, 130.231, 0],                # F2-3
-            [self.q3, 0, 124, 0],                    # F3-4
-            [self.q4, 0, 133.4, radians(90)]         # F4-5
+            [self.q1, 96.326, 0, radians(-90)],      
+            [self.q2, 0, 130.231, 0],                
+            [self.q3, 0, 124, 0],                    
+            [self.q4, 0, 133.4, radians(90)]         
         ]    
 
         A1 = self.dh_transform(*dh_params[0])
@@ -145,6 +204,7 @@ class VelKinematicsSrv(Node):
         A3 = self.dh_transform(*dh_params[2])
         A4 = self.dh_transform(*dh_params[3])
 
+        # calculate forward kinematics to get z axes and origins
         T01 = A1
         T02 = A1@A2
         T03 = A1@A2@A3
@@ -171,7 +231,7 @@ class VelKinematicsSrv(Node):
         jv3 = np.cross(z2,(o4-o2))
         jv4 = np.cross(z3,(o4-o3))
 
-
+        # assemble matrix
         jLinear = np.vstack([jv1,jv2,jv3,jv4]).T
         jAngular = np.vstack([z0,z1,z2,z3]).T
         
