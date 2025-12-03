@@ -2,6 +2,7 @@ import rclpy
 from rclpy.node import Node
 
 from std_msgs.msg import Float64MultiArray
+from sensor_msgs.msg import JointState
 from geometry_msgs.msg import Pose
 
 from math import cos, sin, sqrt, atan2, atan, radians, degrees
@@ -17,19 +18,19 @@ class FKNode(Node):
 
         # subscriber
         self.fk_sub = self.create_subscription(
-            Float64MultiArray,
-            '/joint_angles',
+            JointState,
+            '/joint_states',
             self.forward_kinematics_callback,
             1,
         )
         
-        self.get_logger().info(f'FK node started. Subscribing: {"/joint_angles"}')
+        self.get_logger().info(f'FK node started. Subscribing: {"/joint_states"}')
 
-    def forward_kinematics_callback(self, msg: Float64MultiArray):
-        self.get_logger().info(f'Received joint angles: {msg.data}')
+    def forward_kinematics_callback(self, msg: JointState):
+        self.get_logger().info(f'Received joint angles: {msg.position}')
         
         # Extract joint angles
-        q1, q2, q3, q4 = msg.data[0], msg.data[1], msg.data[2], msg.data[3]
+        q1, q2, q3, q4 = msg.position[0], msg.position[1], msg.position[2], msg.position[3]
         
         # Robot link lengths (same as IK)
         L1 = 96.326

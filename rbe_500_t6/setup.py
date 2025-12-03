@@ -26,6 +26,7 @@ setup(
             'goal_calc_node = rbe_500_t6.goal_calc:main',
             'vel_kinematics_srv = rbe_500_t6.vel_kinematics_srv:main',
             'incremental_joint_controller_node = rbe_500_t6.incremental_joint_controller:main',
+            'ee_pose_recorder = rbe_500_t6.ee_pose_recorder:main',
         ],
     },
 )

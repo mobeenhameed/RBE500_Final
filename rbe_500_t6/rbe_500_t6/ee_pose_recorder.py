@@ -7,8 +7,8 @@ import os
 from time import time
 
 class EEPoseRecorder(Node):
-    def _init_(self, out_csv='ee_pose_log.csv'):
-        super()._init_('ee_pose_recorder')
+    def __init__(self, out_csv='ee_pose_log.csv'):
+        super().__init__('ee_pose_recorder')
         self.out_csv = out_csv
         # open CSV and write header
         self.csv_file = open(self.out_csv, 'w', newline='')
@@ -16,7 +16,7 @@ class EEPoseRecorder(Node):
         self.writer.writerow(['t_seconds', 'x', 'y', 'z'])
         self.start_time = self.get_clock().now().nanoseconds / 1e9
 
-        self.create_subscription(Pose, '/ee_pose', self.pose_cb, 10)
+        self.create_subscription(Pose, '/fk_ee_pose', self.pose_cb, 10)
         self.get_logger().info('EE Pose Recorder started, logging to %s' % self.out_csv)
 
     def pose_cb(self, msg: Pose):
@@ -45,5 +45,5 @@ def main(args=None):
     node.destroy_node()
     rclpy.shutdown()
 
-if _name_ == '_main_':
+if __name__ == '__main__':
     main()
