@@ -196,8 +196,8 @@ class VelKinematicsSrv(Node):
         # DH parameters: [theta, d, a, alpha]
         dh_params = [
             [self.q1, 96.326, 0, radians(-90)],      
-            [self.q2, 0, 130.231, 0],                
-            [self.q3, 0, 124, 0],                    
+            [self.q2 - radians(79.380), 0, 130.231, 0],                
+            [self.q3 + radians(79.380), 0, 124, 0],                    
             [self.q4, 0, 133.4, radians(90)]         
         ]    
 
