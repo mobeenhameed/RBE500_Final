@@ -1,6 +1,6 @@
 from setuptools import find_packages, setup
 
-package_name = 'rbe500_example_py'
+package_name = 'rbe_500_t6'
 
 setup(
     name=package_name,
@@ -20,10 +20,11 @@ setup(
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
-            'basic_robot_control = rbe500_example_py.basic_robot_control:main',
-            'ik_node = rbe500_example_py.ik:main',
-            'fk_node = rbe500_example_py.fk:main',
-            'goal_calc_node = rbe500_example_py.goal_calc:main',
+            'basic_robot_control = rbe_500_t6.basic_robot_control:main',
+            'ik_node = rbe_500_t6.ik:main',
+            'fk_node = rbe_500_t6.fk:main',
+            'goal_calc_node = rbe_500_t6.goal_calc:main',
+            'vel_kinematics_srv = rbe_500_t6.vel_kinematics_srv:main',
         ],
     },
 )
