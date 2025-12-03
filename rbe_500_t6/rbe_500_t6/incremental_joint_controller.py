@@ -1,9 +1,10 @@
 import rclpy
 from rclpy.node import Node
 
-from std_msgs.msg import Float64MultiArray
+from sensor_msgs.msg import JointState
+from geometry_msgs.msg import Twist
 from open_manipulator_msgs.srv import SetJointPosition
-from velocity_kinematics_interfaces.srv import EndEffectorVelocity
+from velocity_kinematics_interfaces.srv import JointVelocities
 
 
 import time
@@ -22,13 +23,13 @@ class IncrementalJointController(Node):
         self.joint_angles_received = False
         self.running = False
         
-        self.create_subscription(Float64MultiArray, '/joint_angles', self.joint_angles_callback,1)
+        self.create_subscription(JointState, '/joint_states', self.joint_angles_callback,1)
         self.create_subscription(Twist, '/desired_twist', self.desired_twist_callback, 1)
         
-        self.vel_client = self.create_client(EndEffectorVelocity,'end_effector_velocity_service')
+        self.vel_client = self.create_client(JointVelocities,'joint_velocity_service')
 
         while not self.vel_client.wait_for_service(timeout_sec=1.0):
-            self.get_logger().info("Waiting for end_effector_velocity_service...")
+            self.get_logger().info("Waiting for joint_velocity_service...")
             
         
         self.joint_cmd_client = self.create_client(SetJointPosition,'goal_joint_space_path')
@@ -39,76 +40,71 @@ class IncrementalJointController(Node):
         self.timer = self.create_timer(self.dt, self.control_loop)
 
         
-        def joint_angles_callback(self, msg):
-            	if len(msg.data) >= 4:
-            		self.current_q = np.array(msg.data[:4], dtype=float)
-            		
-            	if not self.joint_angles_received:
-                	# initialize q_ref to current q on first reception
-                	self.q_ref = self.current_q.copy()
-                	self.joint_angles_received = True
-	
-	
-	def desired_twist_callback(self, msg: Twist):
-		# external twist override if published
-		if self.running == False:
-			self.desired_twist[0] = msg.linear.x
-			self.desired_twist[1] = msg.linear.y
-			self.desired_twist[2] = msg.linear.z
-			self.desired_twist[3] = msg.angular.x
-			self.desired_twist[4] = msg.angular.y
-			self.desired_twist[5] = msg.angular.z
-		else:
-			print("Robot is running a control loop! " , self.steps_left * self.dt, " seconds left on running")
-	
-	def control_loop(self):
-		if not self.joint_angles_received:
-		    # wait until initial joint angles have arrived
-		    return
+    def joint_angles_callback(self, msg: JointState):
+        if len(msg.position) >= 4:
+            self.current_q = np.array(msg.position[:4], dtype=float)
+                
+        if not self.joint_angles_received:
+            # initialize q_ref to current q on first reception
+            self.q_ref = self.current_q.copy()
+            self.joint_angles_received = True
 
-		# Build request to convert twist -> q_dot using
-		req = EndEffectorVelocity.Request()
-		req.linear.x = float(self.desired_twist[0])
-		req.linear.y = float(self.desired_twist[1])
-		req.linear.z = float(self.desired_twist[2])
-		req.angular.x = float(self.desired_twist[3])
-		req.angular.y = float(self.desired_twist[4])
-		req.angular.z = float(self.desired_twist[5])
+    def desired_twist_callback(self, msg: Twist):
+        # external twist override if published
+        if self.running == False:
+            self.desired_twist[0] = msg.linear.x
+            self.desired_twist[1] = msg.linear.y
+            self.desired_twist[2] = msg.linear.z
+            self.desired_twist[3] = msg.angular.x
+            self.desired_twist[4] = msg.angular.y
+            self.desired_twist[5] = msg.angular.z
+        else:
+            print("Robot is running a control loop! " , self.steps_left * self.dt, " seconds left on running")
 
-		future = self.vel_client.call_async(req)
-		future.add_done_callback(self.velocity_control)
-	
-	def velocity_control(self, future):
-		try:
-            		res = future.result()
-            		if self.running == True:
-            			self.steps_left -= 1
-            		else:
-            			self.running = True
-            			self.steps_left = int(self.control_duration / self.dt)
-            			
-        	except Exception as e:
-            		self.get_logger().error('Velocity service call failed: %s' % str(e))
-            		return
-            
-            	qdot = np.array([res.q1_dot, res.q2_dot, res.q3_dot, res.q4_dot], dtype=float)
+    def control_loop(self):
+        if not self.joint_angles_received:
+            # wait until initial joint angles have arrived
+            return
+        # Build request to convert twist -> q_dot using
+        req = JointVelocities.Request()
+        req.linear.x = float(self.desired_twist[0])
+        req.linear.y = float(self.desired_twist[1])
+        req.linear.z = float(self.desired_twist[2])
+        req.angular.x = float(self.desired_twist[3])
+        req.angular.y = float(self.desired_twist[4])
+        req.angular.z = float(self.desired_twist[5])    
+        future = self.vel_client.call_async(req)
+        future.add_done_callback(self.velocity_control)
 
-            	# q_ref <- q_ref + qdot * dt
-            	self.q_ref = self.q_ref + qdot * self.dt
-            	
-            	req = SetJointPosition.Request()
-		req.planning_group = ''
-		req.joint_position.joint_name = ['joint1', 'joint2', 'joint3', 'joint4', 'gripper']
+    def velocity_control(self, future):
+        try:
+            res = future.result()
+            if self.running == True:
+                self.steps_left -= 1
+            else:
+                self.running = True
+                self.steps_left = int(self.control_duration / self.dt)
+        except Exception as e:
+            self.get_logger().error('Velocity service call failed: %s' % str(e))
+            return
+        
+        qdot = np.array([res.q1_dot, res.q2_dot, res.q3_dot, res.q4_dot], dtype=float)
 
-		
-		gripper_val = -0.01
-		req.joint_position.position = [float(x) for x in self.q_ref.tolist()] + [gripper_val]
+        # q_ref <- q_ref + qdot * dt
+        self.q_ref = self.q_ref + qdot * self.dt
+        
+        req = SetJointPosition.Request()
+        req.planning_group = ''
+        req.joint_position.joint_name = ['joint1', 'joint2', 'joint3', 'joint4', 'gripper']
 
-		req.path_time = self.dt
-		
-		self.joint_cmd_client.call_async(req)
-		if self.steps_left == 0:
-			self.running = False
+        gripper_val = -0.01
+        req.joint_position.position = [float(x) for x in self.q_ref.tolist()] + [gripper_val]
+
+        req.path_time = self.dt
+        
+        self.joint_cmd_client.call_async(req)
+        if self.steps_left == 0:
+            self.running = False
             	
 
 def main(args=None):
