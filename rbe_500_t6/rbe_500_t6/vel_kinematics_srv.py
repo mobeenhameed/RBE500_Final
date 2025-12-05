@@ -16,13 +16,15 @@ class VelKinematicsSrv(Node):
     assumes to be run in parallel with a joint state publisher node
 
     /joint_velocity_service:
-        Input: EndEffectorVelocity.srv (twist)
-        Output: JointVelocities.srv (q1_dot, q2_dot, q3_dot, q4_dot)
+        Receives JointVelocities.srv request 
+        Input: end effector twist 
+        Output: joint velocities (q1_dot, q2_dot, q3_dot, q4_dot)
         Description: Given end effector twist, compute joint velocities
         
     /end_effector_velocity_service:
-        Input: JointVelocities.srv (q1_dot, q2_dot, q3_dot, q4_dot)
-        Output: EndEffectorVelocity.srv (twist)
+        Receives EndEffectorVelocity.srv request
+        Input: joint velocities (q1_dot, q2_dot, q3_dot, q4_dot)
+        Output: end effector twist
         Description: Given joint velocities, compute end effector twist
         
 
