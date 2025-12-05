@@ -14,7 +14,7 @@ class IncrementalJointController(Node):
 
     def __init__(self):
         super().__init__('incremental_joint_controller_node')
-        
+        # Initializations of the parameters
         self.dt = 0.1
         self.control_duration = 2
         self.steps_left = 0
@@ -23,15 +23,17 @@ class IncrementalJointController(Node):
         self.joint_angles_received = False
         self.running = False
         
+        #subscriptions to the publishers
         self.create_subscription(JointState, '/joint_states', self.joint_angles_callback,1)
         self.create_subscription(Twist, '/desired_twist', self.desired_twist_callback, 1)
         
+        # velocity client from the velocity kinematics part
         self.vel_client = self.create_client(JointVelocities,'joint_velocity_service')
 
         while not self.vel_client.wait_for_service(timeout_sec=1.0):
             self.get_logger().info("Waiting for joint_velocity_service...")
             
-        
+        # robot's client for sending joint values to the robot
         self.joint_cmd_client = self.create_client(SetJointPosition,'goal_joint_space_path')
 
         while not self.joint_cmd_client.wait_for_service(timeout_sec=1.0):
@@ -44,7 +46,7 @@ class IncrementalJointController(Node):
         if len(msg.position) >= 4:
             self.current_q = np.array(msg.position[:4], dtype=float)
                 
-        if not self.joint_angles_received:
+        if not self.joint_angles_received: #If the joint angles are given for the first time, we need to flip the flag
             # initialize q_ref to current q on first reception
             self.q_ref = self.current_q.copy()
             self.joint_angles_received = True
@@ -81,7 +83,7 @@ class IncrementalJointController(Node):
     def velocity_control(self, future):
         try:
             res = future.result()
-            if self.running == False:
+            if self.running == False: # If there is no running control loop set the steps nuber and flip the flag
                 self.running = True
                 self.steps_left = int(self.control_duration / self.dt)
         except Exception as e:
@@ -104,7 +106,7 @@ class IncrementalJointController(Node):
             
             self.joint_cmd_client.call_async(req)
             self.steps_left -= 1
-            time.sleep(self.dt*0.9)
+            time.sleep(self.dt*0.9) # not dt directly because ot the latency between the communication blocks, if we give dt directly movement would be jittery due to waiting times
             if self.steps_left == 0:
                 self.running = False
             	

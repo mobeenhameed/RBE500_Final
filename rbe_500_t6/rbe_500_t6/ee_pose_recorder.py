@@ -19,7 +19,7 @@ class EEPoseRecorder(Node):
         self.create_subscription(Pose, '/fk_ee_pose', self.pose_cb, 10)
         self.get_logger().info('EE Pose Recorder started, logging to %s' % self.out_csv)
 
-    def pose_cb(self, msg: Pose):
+    def pose_cb(self, msg: Pose): # callback for whenever it gets the pose data from the forward kinematics
         t = (self.get_clock().now().nanoseconds / 1e9) - self.start_time
         x = float(msg.position.x)
         y = float(msg.position.y)
