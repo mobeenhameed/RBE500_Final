@@ -2,6 +2,8 @@ import rclpy
 from rclpy.node import Node
 from pd_control_msgs.srv import SetPositionReference
 from std_msgs.msg import Float64
+from dynamixel_sdk_custom_interfaces.srv import GetPosition
+from dynamixel_sdk import *
 
 
 class CurrentController(Node):
@@ -16,7 +18,37 @@ class CurrentController(Node):
         self.current_positions = 0.0
         self.prev_error = 0.0
         self.prev_time = None
-        
+
+        self.portHandler = PortHandler('/dev/ttyUSB0')
+        self.packetHandler = PacketHandler(2.0)
+
+        motor_id = 14  # motor ID at position 4 is 14
+
+        if self.portHandler.openPort():
+            self.get_logger().info("Connected to device on /dev/ttyUSB0")
+            self.portHandler.setBaudRate(1000000)
+            model_number, dxl_comm_result, dxl_error = self.packetHandler.ping(
+                self.portHandler, motor_id)
+            
+            if dxl_comm_result == COMM_SUCCESS:
+                self.get_logger().info(f"Found Dynamixel ID: {motor_id}, Model: {model_number}")
+
+                self.packetHandler.write1ByteTxRx(
+                    self.portHandler, motor_id, 64, 1)  # Torque Enable
+                
+                # Verify operating mode
+                operating_mode, _, _ = self.packetHandler.read1ByteTxRx(
+                    self.portHandler, motor_id, 11)
+                
+                self.get_logger().info(f"Operating Mode: {operating_mode}")
+                
+                if operating_mode not in [0]: # 0 is current control mode
+                    self.get_logger().warning("Motor not in current control mode!")
+            
+            else:
+                self.get_logger().error(f"Cannot communicate with motor ID {motor_id}")
+                return
+
         self.joint_pos_srv = self.create_service(
             SetPositionReference,
             'position_reference_service',
