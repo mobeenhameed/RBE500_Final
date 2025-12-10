@@ -17,16 +17,16 @@ class Joint4Recorder(Node):
         self.start_time = self.get_clock().now().nanoseconds / 1e9
 
         # subscribe to the joint-4 position topic
-        self.create_subscriptionself.create_subscription(JointState,'/joint_states', self.joint_cb, 10)
+        self.create_subscriptionself.create_subscription(JointState,'/joint_states', self.joint_callback, 10)
 
         self.get_logger().info('Joint 4 Recorder started, logging to %s' % self.out_csv)
 
-    def joint_cb(self, msg: Float64):
+    def joint_callback(self, msg):
         """Callback for receiving joint 4 position."""
         t = (self.get_clock().now().nanoseconds / 1e9) - self.start_time
-        pos = float(msg.data)
-
-        self.writer.writerow([t, pos])
+	q1, q2, q3, q4 = msg.position[0], msg.position[1], msg.position[2], msg.position[3]
+	
+        self.writer.writerow([t, q4])
         self.csv_file.flush()  # ensure the data is always written
 
     def destroy_node(self):
