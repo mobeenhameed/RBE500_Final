@@ -25,6 +25,7 @@ setup(
     entry_points={
         'console_scripts': [
             'current_controller = pd_control.current_controller:main',
+            'ee_pose_recorder = rbe_500_t6.ee_pose_recorder:main',
         ],
     },
 )
