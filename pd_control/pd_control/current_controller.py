@@ -27,6 +27,9 @@ class CurrentController(Node):
 
         self.motor_id = 14  # motor ID at position 4 is 14
 
+        self.positionPublisher = self.create_publisher(Float64, "/joint_position", 10)
+        self.referencePublisher = self.create_publisher(Float64, "/reference_position", 10)
+
         if self.portHandler.openPort():
             self.get_logger().info("Connected to device on /dev/ttyUSB0")
             self.portHandler.setBaudRate(1000000)
@@ -65,6 +68,7 @@ class CurrentController(Node):
         self.position_reference = request.position
         response.is_planned = True
         self.reference_received = True
+        self.referencePublisher.publish(Float64(data=self.position_reference))
         return response
     
     def joint_state_callback(self, msg):
@@ -76,8 +80,6 @@ class CurrentController(Node):
 
         self.current_position, dxl_comm_result, dxl_error = self.packetHandler.read4ByteTxRx(self.portHandler, self.motor_id, present_position_address)
         self.current_position = self.current_position / 4096.0 * 360.0  # Convert to degrees
-
-        self.get_logger().info(f"Current Position: {self.current_position}")   
 
         current_time = self.get_clock().now().nanoseconds / 1e9
         
@@ -107,6 +109,8 @@ class CurrentController(Node):
         # Store for next iteration
         self.prev_error = error
         self.prev_time = current_time
+
+        self.positionPublisher.publish(Float64(data=self.current_position))
 
 def main(args=None):
     rclpy.init(args=args)
