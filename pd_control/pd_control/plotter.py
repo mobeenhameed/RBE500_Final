@@ -30,7 +30,7 @@ plt.xlabel("Time (s)")
 plt.ylabel("Position (mm)")
 # plt.grid(True)
 plt.legend()
-plt.title("EE Pose Log")
+plt.title("Joint4 Pos Log")
 
 plt.tight_layout()
 
