@@ -25,6 +25,7 @@ setup(
     entry_points={
         'console_scripts': [
             'current_controller = pd_control.current_controller:main',
+            'joint4_recorder = pd_control.joint4_recorder:main',
         ],
     },
 )
